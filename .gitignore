@@ -1,0 +1,67 @@
+# --- PyInstaller / 打包产物（勿提交）---
+dist/
+build/
+**/dist/
+**/build/
+*.spec.bak
+main.spec.bak
+
+# --- Python 字节码与缓存 ---
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# 测试 / 类型检查 / 格式化工具缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.cache/
+
+# --- 虚拟环境与依赖 ---
+.venv/
+venv/
+env/
+ENV/
+.conda/
+*.egg
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+pip-log.txt
+
+# --- 运行输出与本地配置 ---
+record_output/
+**/record_output/
+oak_rgb_depth_capture_settings.json
+**/*_settings.json
+
+# --- IDE / 编辑器 / 系统 ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- 日志与临时文件 ---
+*.log
+*.tmp
+*.temp
+*.bak
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- depthai-python 参考源码树（用 pip 安装 depthai 即可）---
+depthai-python/

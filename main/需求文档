@@ -1,0 +1,151 @@
+# RGB + 深度图单张拍摄与保存 — 需求文档
+
+## 1. 功能概述
+
+调用 **depthai** 库，搭建 RGB 相机与双目相机，构建深度节点，实现**单张图像与深度图的拍摄与保存**。
+
+- **技术栈**：全部使用 **Python** 实现（见第 6 节依赖说明）。
+- **参考代码位置**：
+  - 工程内参考：[参考录制程序]record_only.py（RGB + 双目 + StereoDepth Pipeline、预览与保存逻辑）。
+  - 深度图与对齐示例：`depthai-python` 目录下：
+    - `examples/StereoDepth/stereo_depth_video.py`（双目 + disparity/depth 输出、colormap 显示）。
+    - `examples/StereoDepth/rgb_depth_aligned.py`（RGB + 与 RGB 对齐的 disparity、setDepthAlign）。
+    - `examples/StereoDepth/depth_colormap.py`、`depth_preview.py`（disparity 获取与可视化）。
+    - `examples/Sync/depth_video_synced.py`（disparity 与 video 同步）。
+
+---
+
+## 2. 平台与界面要求
+
+- **系统**：Windows。
+- **界面**：轻量化 UI，包含：
+  - 预览图像窗口（RGB + 深度图/伪彩色图）。
+  - 保存按键（拍摄/保存当前帧）。
+  - **“保存原始深度图”勾选框**：勾选后保存时同时输出原始深度（16 位 PNG 或 .npy）。
+  - 打开保存根目录的快捷按键。
+- **UI 实现**：使用 **PyQt5** 实现界面；预览可使用 OpenCV 窗口或通过 `QLabel`/`QPixmap` 等嵌入 PyQt5 主窗口，以保持一体式界面。
+
+---
+
+## 3. 保存路径与命名规则
+
+### 3.1 保存根目录与当前拍摄文件夹
+
+- **保存根目录**：固定为  
+  `C:\Users\XYZT\project\oak\record\record_output`  
+  （或可在程序中配置为同一路径）。
+- **当前拍摄文件夹**：由用户在 UI 中**输入框输入文件夹名**（如 `record_1`），点击**确定**后生效。
+- **实际保存路径**：保存根目录下的该子文件夹。  
+  例如：文件夹名为 `record_1` → 保存路径为  
+  `C:\Users\XYZT\project\oak\record\record_output\record_1`。  
+  若该子文件夹不存在，程序应自动创建。
+
+### 3.2 单张文件命名格式
+
+- **RGB 图像**：`{时间戳}.png`（或 `.jpg`，格式在需求中统一即可）。  
+  例如：`20250226_143052.png`。
+- **深度图**：
+  - **伪彩色深度图**（默认必存）：`{时间戳}_depth.png`，便于预览。  
+    例如：`20250226_143052_depth.png`。
+  - **原始深度图**（可选，由界面勾选控制）：勾选“保存原始深度图”时，额外保存原始深度（毫米 uint16），文件名如 `{时间戳}_depth_raw.png`（16 位 PNG）或 `{时间戳}_depth_raw.npy`，实现时二选一或均支持均可。
+- **时间戳**：建议格式 `YYYYMMDD_HHMMSS`（与参考代码一致），保证唯一、可读。
+
+**深度图保存策略**：
+
+- **默认**：保存 RGB + 伪彩色深度图（上述 `_depth.png`）。
+- **可选**：界面提供**“保存原始深度图”**勾选项；用户勾选后，在保存时**同时**保存原始深度（16 位 PNG 或 .npy），便于后续算法使用。
+
+---
+
+## 4. UI 交互与行为
+
+### 4.1 输入与路径
+
+- **文件夹名输入框**：用户输入当前拍摄文件夹名（如 `record_1`）。
+- **确定按钮**：点击后，将“当前保存路径”设为 `保存根目录/用户输入的文件夹名`，并在 info 输出框中提示已切换到的路径（见 4.4）。
+
+### 4.1.1 深度图保存选项（界面勾选）
+
+- **“保存原始深度图”勾选框**：  
+  - 未勾选（默认）：仅保存 RGB + 伪彩色深度图（`{时间戳}.png`、`{时间戳}_depth.png`）。  
+  - 勾选：在保存上述文件的同时，**额外保存原始深度图**（毫米 uint16），格式为 16 位 PNG 或 .npy，文件名如 `{时间戳}_depth_raw.png` 或 `{时间戳}_depth_raw.npy`（实现时择一或两种都保存均可）。
+
+### 4.2 拍摄/保存
+
+- **拍摄按钮（或保存按钮）**：保存**当前**一帧的 RGB 图像与深度图到**当前保存路径**，文件名遵守 3.2 节命名规则。  
+  若未先点击“确定”设置文件夹名，可提示用户先输入文件夹名并确定，或使用默认文件夹名。
+
+### 4.3 打开根目录与退出
+
+- **打开保存根目录按钮**：调用系统资源管理器打开**保存根目录**（如 `C:\Users\XYZT\project\oak\record\record_output`）。若已存在当前拍摄子文件夹，可在文档中约定“打开根目录并选中当前拍摄文件夹”（即资源管理器中定位到该子文件夹）。
+- **退出按钮**：安全退出程序（停止 pipeline、关闭设备、关闭窗口），并在 info 输出框输出“退出程序”后退出。
+
+### 4.4 Info 输出框
+
+- 用于输出**运行状态与错误信息**，使用只读多行文本框（PyQt5 的 `QTextEdit` 只读模式或 `QPlainTextEdit`）。  
+  示例约定：
+
+| 场景           | 输出内容 |
+|----------------|----------|
+| 保存成功       | 输出“保存成功”并输出保存的文件路径（RGB 与深度图路径）。 |
+| 保存失败       | 输出“保存失败”并输出错误信息（如异常内容）。 |
+| 打开根目录成功 | 输出“打开保存根目录成功”并输出保存根目录路径。 |
+| 打开根目录失败 | 输出“打开保存根目录失败”并输出错误信息。 |
+| 退出程序       | 输出“退出程序”并执行退出。 |
+
+---
+
+## 5. 技术实现要点（来自参考与 depthai-python）
+
+### 5.1 Pipeline 结构（参考 record_only + StereoDepth 示例）
+
+- **节点**：
+  - **ColorCamera**：RGB 预览与高分辨率输出（用于保存）。
+  - **MonoCamera Left / Right**：双目输入。
+  - **StereoDepth**：左/右目接入，输出 `disparity` 和/或 `depth`。
+- **输出流**：
+  - RGB 预览流（如 `preview`）、RGB 全分辨率流（如 `video`，用于保存）。
+  - 深度：`depth.depth`（毫米，uint16）和/或 `depth.disparity`（用于伪彩色显示与保存）。
+- **可选**：若需与 RGB 对齐的深度图，可参考 `rgb_depth_aligned.py` 使用 `stereo.setDepthAlign(rgbCamSocket)` 并统一分辨率。
+
+### 5.2 深度图获取与保存（depthai-python 用法）
+
+- **Disparity**：`inDisparity.getFrame()` 得到 numpy 数组；可用  
+  `(frame * (255.0 / stereo.initialConfig.getMaxDisparity())).astype(np.uint8)`  
+  再 `cv2.applyColorMap(..., cv2.COLORMAP_JET)` 得到伪彩色图用于显示与保存。
+- **Depth（毫米）**：`stereo.depth` → `inDepth.getFrame()` 为 uint16，单位毫米；可直接保存 16 位 PNG 或先做归一化再保存 8 位伪彩色。
+
+### 5.3 参考文件一览
+
+- 本工程：[参考录制程序]record_only.py  
+  - Pipeline 搭建、RGB/深度队列、预览、按键保存逻辑。
+- depthai-python：
+  - `examples/StereoDepth/stereo_depth_video.py` — 完整 StereoDepth 与 disparity/depth 输出。
+  - `examples/StereoDepth/rgb_depth_aligned.py` — RGB + 对齐的 disparity。
+  - `examples/StereoDepth/depth_preview.py`、`depth_colormap.py` — disparity 显示与 colormap。
+  - `examples/StereoDepth/depth_crop_control.py` — `depth.depth` 的 `getFrame()`（毫米）。
+  - `examples/Sync/depth_video_synced.py` — disparity 与 video 同步。
+
+---
+
+## 6. 依赖与运行环境（Python）
+
+- **Python**：建议 3.8+。
+- **依赖**：
+  - `depthai`：OAK 设备与 Pipeline。
+  - `opencv-python`：图像显示、保存、colormap。
+  - `numpy`：数组处理。
+  - **PyQt5**：GUI 界面（窗口、按钮、输入框、勾选框、Info 输出框、预览嵌入等）。安装：`pip install PyQt5`。
+- **说明**：界面统一使用 PyQt5 实现；预览图像可转为 `QImage`/`QPixmap` 在 `QLabel` 中显示，或与 OpenCV 窗口配合使用。
+
+---
+
+## 7. 需求文档中已明确的补充说明
+
+- **语言与实现**：全部使用 **Python** 实现；**GUI 使用 PyQt5**；深度相关逻辑与 API 以 `depthai-python` 示例为准。
+- **深度图格式**：默认保存 RGB + 伪彩色深度图（`{时间戳}.png`、`{时间戳}_depth.png`）；界面提供**“保存原始深度图”**勾选项，勾选后同时保存原始深度（16 位 PNG 或 .npy，如 `{时间戳}_depth_raw.png` / `{时间戳}_depth_raw.npy`）。
+- **如有必要**：在项目 README 或需求文档中注明“运行前需安装 depthai、opencv-python、numpy、PyQt5（`pip install PyQt5`）；Windows 下可用 `python rgb_depth_record.py` 启动”；若使用 OAK 设备，需连接设备并安装对应驱动/SDK。
+
+---
+
+（文档结束）
